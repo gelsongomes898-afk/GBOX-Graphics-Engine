@@ -1,1 +1,35 @@
+GBOX Graphics Engine
 
+Version: Beta 0.1
+
+Engine de otimização gráfica para Android.
+
+Recursos
+
+- Graphics Engine
+- Gray Sky
+- Shadow Control
+- Texture Quality
+- Fog Control
+- Grass Control
+- Render Distance
+- Anti-Aliasing
+- FPS Monitor
+- Frame Stability
+- Low Profile
+- Ultra Low Profile
+- Extreme Profile
+
+Tecnologia
+
+- Kotlin
+- Android SDK
+- OpenGL ES
+- Shizuku
+- GitHub Actions
+
+Objetivo
+
+Oferecer controles gráficos compatíveis com Android e jogos suportados, priorizando estabilidade e desempenho.
+
+GBOX Graphics Engine — Beta 0.1
