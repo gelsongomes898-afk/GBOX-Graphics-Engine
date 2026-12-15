@@ -18,42 +18,47 @@ jobs:
       ANDROID_HOME: /usr/local/lib/android/sdk
 
     steps:
-      - name: Checkout
+      - name: Baixar repositorio
         uses: actions/checkout@v4
 
-      - name: Configurar Java 17
+      - name: Configurar Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
-      - name: Localizar SDK Manager
+      - name: Localizar Android SDK
         run: |
+          echo "Verificando Android SDK..."
+          ls "$ANDROID_HOME"
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)
           if [ -z "$SDKMANAGER" ]; then
             echo "SDK Manager nao encontrado"
-            find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -type f
             exit 1
           fi
           echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
-          echo "Encontrado: $SDKMANAGER"
 
-      - name: Instalar pacotes Android
+      - name: Instalar componentes Android
         run: |
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Validar AndroidManifest
+        run: |
+          echo "Verificando AndroidManifest.xml..."
+          cat -n app/src/main/AndroidManifest.xml
+          python3 -c "import xml.etree.ElementTree as ET; ET.parse('app/src/main/AndroidManifest.xml'); print('XML VALIDO')"
 
       - name: Baixar Gradle
         run: |
           curl -fL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o gradle.zip
           unzip -q gradle.zip -d /tmp
-          - name: Compilar APK
-  run: |
-    cat -n app/src/main/AndroidManifest.xml
-    python3 -c "import xml.etree.ElementTree as ET; ET.parse('app/src/main/AndroidManifest.xml'); print('XML VALIDO')"
-    /tmp/gradle-8.9/bin/gradle assembleDebug --stacktrace
-    
-      - name: Salvar APK
+
+      - name: Compilar APK
+        run: |
+          /tmp/gradle-8.9/bin/gradle assembleDebug --stacktrace
+
+      - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
           name: GBOX-Graphics-Engine-Beta-0.1
