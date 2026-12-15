@@ -27,15 +27,21 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Verificar Android SDK
+      - name: Localizar SDK Manager
         run: |
-          ls "$ANDROID_HOME"
-          "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" --version
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "SDK Manager nao encontrado"
+            find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -type f
+            exit 1
+          fi
+          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+          echo "Encontrado: $SDKMANAGER"
 
-      - name: Aceitar licencas e instalar pacotes
+      - name: Instalar pacotes Android
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" --licenses
-          "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Baixar Gradle
         run: |
