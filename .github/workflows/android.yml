@@ -47,10 +47,12 @@ jobs:
         run: |
           curl -fL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o gradle.zip
           unzip -q gradle.zip -d /tmp
-
-      - name: Compilar APK
-        run: /tmp/gradle-8.9/bin/gradle assembleDebug
-
+          - name: Compilar APK
+  run: |
+    cat -n app/src/main/AndroidManifest.xml
+    python3 -c "import xml.etree.ElementTree as ET; ET.parse('app/src/main/AndroidManifest.xml'); print('XML VALIDO')"
+    /tmp/gradle-8.9/bin/gradle assembleDebug --stacktrace
+    
       - name: Salvar APK
         uses: actions/upload-artifact@v4
         with:
