@@ -6,13 +6,9 @@ import android.os.Bundle
 import android.os.Build
 import android.graphics.Color
 import android.view.Gravity
-import android.view.WindowManager
 import android.widget.*
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Debug
-import java.io.BufferedReader
-import java.io.FileReader
 
 class MainActivity : Activity() {
 
@@ -59,7 +55,7 @@ class MainActivity : Activity() {
         content.addView(title)
 
         val subtitle = makeText(
-            "BETA 0.4 • GRAPHICS & LINUX ENGINE",
+            "BETA 0.5 • LINUX DESKTOP ENGINE",
             12f,
             Color.LTGRAY
         )
@@ -73,7 +69,7 @@ class MainActivity : Activity() {
         )
         content.addView(status)
 
-        // GRAPHICS ENGINE
+        // GRAPHICS
 
         addSection(content, "GRAFICO MASSINHA")
 
@@ -98,7 +94,7 @@ class MainActivity : Activity() {
 
         // MONITOR
 
-        addSection(content, "MONITOR")
+        addSection(content, "MONITOR VIRTUAL")
 
         monitorStatus = makeText(
             "Consultando tela...",
@@ -111,12 +107,12 @@ class MainActivity : Activity() {
             updateMonitor()
         }
 
-        // FPS / MEMORY
+        // MEMORY
 
         addSection(content, "DESEMPENHO")
 
         fpsStatus = makeText(
-            "Memória em uso: consultando...",
+            "Consultando memória...",
             14f,
             Color.WHITE
         )
@@ -128,14 +124,18 @@ class MainActivity : Activity() {
 
         // LINUX
 
-        addSection(content, "LINUX ENVIRONMENT")
+        addSection(content, "LINUX DESKTOP ENGINE")
 
         linuxStatus = makeText(
-            "Identificando kernel Linux...",
+            "Consultando ambiente...",
             13f,
             Color.WHITE
         )
         content.addView(linuxStatus)
+
+        addButton(content, "INICIALIZAR LINUX") {
+            initializeLinux()
+        }
 
         addButton(content, "ATUALIZAR LINUX") {
             updateLinux()
@@ -145,20 +145,22 @@ class MainActivity : Activity() {
 
         addSection(content, "ROBLOX")
 
-        addButton(content, "ABRIR ROBLOX") {
-            openRoblox()
-        }
-
         addButton(content, "VERIFICAR ROBLOX") {
             checkRoblox()
         }
 
+        addButton(content, "ABRIR ROBLOX") {
+            openRoblox()
+        }
+
         val note = makeText(
-            "O GBOX identifica o kernel Linux utilizado pelo Android, " +
-            "salva os modos gráficos e consulta informações reais " +
-            "do dispositivo. Os modos Massinha ainda não modificam " +
-            "diretamente os gráficos internos do Roblox. " +
-            "A taxa da tela não representa o FPS do jogo.",
+            "O GBOX identifica o kernel Linux do Android " +
+            "e prepara a estrutura para um ambiente Linux. " +
+            "A instalação de uma distribuição Linux ainda " +
+            "é uma etapa separada. Os modos Massinha salvam " +
+            "preferências, mas ainda não modificam diretamente " +
+            "os gráficos internos do Roblox. A taxa da tela " +
+            "não representa o FPS do jogo.",
             12f,
             Color.LTGRAY
         )
@@ -225,41 +227,52 @@ class MainActivity : Activity() {
         status.setTextColor(Color.GREEN)
     }
 
-    // LINUX ENVIRONMENT
+    // LINUX
 
     private fun updateLinux() {
-        val kernel = System.getProperty("os.version")
-            ?: "Desconhecido"
-
-        val architecture = System.getProperty("os.arch")
-            ?: "Desconhecida"
-
-        val linux = kernel != "Desconhecido"
+        val result = LinuxDesktopEngine.inspect(this)
 
         linuxStatus.text = """
-            Sistema: Android sobre Linux
-            Kernel: $kernel
-            Arquitetura: $architecture
-            Fabricante: ${Build.MANUFACTURER}
-            Modelo: ${Build.MODEL}
-            Android: ${Build.VERSION.RELEASE}
-            Kernel Linux: ${if (linux) "IDENTIFICADO" else "NÃO CONFIRMADO"}
+            SISTEMA: Android sobre Linux
+            Arquitetura: ${result.architecture}
+            Android: ${result.androidVersion}
+            Kernel: ${result.kernel}
+            RootFS: ${if (result.rootfsAvailable) "ENCONTRADO" else "NÃO INSTALADO"}
+            Desktop: ${if (result.desktopAvailable) "ENCONTRADO" else "NÃO INSTALADO"}
+            Estado: ${result.environment}
         """.trimIndent()
 
-        status.text = "LINUX VERIFICADO"
+        status.text = "LINUX INSPECIONADO"
         status.setTextColor(Color.GREEN)
+    }
+
+    private fun initializeLinux() {
+        val success = LinuxDesktopEngine.initialize(this)
+
+        if (success) {
+            status.text = "ESTRUTURA LINUX PREPARADA"
+            status.setTextColor(Color.GREEN)
+        } else {
+            status.text = "ERRO AO PREPARAR LINUX"
+            status.setTextColor(Color.RED)
+        }
+
+        updateLinux()
     }
 
     // MEMORY
 
     private fun updateMemory() {
-        val memory = Debug.getMemoryInfo(
-            Debug.MemoryInfo()
-        )
+        val memoryInfo = Debug.MemoryInfo()
+
+        Debug.getMemoryInfo(memoryInfo)
+
+        val totalPss = memoryInfo.getTotalPss()
+        val privateDirty = memoryInfo.getTotalPrivateDirty()
 
         fpsStatus.text =
-            "Memória PSS do GBOX: ${memory.totalPss / 1024} MB\n" +
-            "Memória privada: ${memory.totalPrivateDirty / 1024} MB\n" +
+            "Memória PSS do GBOX: ${totalPss / 1024} MB\n" +
+            "Memória privada: ${privateDirty / 1024} MB\n" +
             "FPS: não medido nesta versão"
 
         status.text = "MEMÓRIA ATUALIZADA"
@@ -302,7 +315,7 @@ class MainActivity : Activity() {
         }
     }
 
-    // UI
+    // INTERFACE
 
     private fun addSection(
         parent: LinearLayout,
