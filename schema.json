@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "app": {
+    "name": "GBOX"
+  },
+  "settings": [
+    {
+      "id": "gray_sky",
+      "label": "Gray Sky",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "id": "fog_reduction",
+      "label": "Fog Reduction",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "id": "shadow_reduction",
+      "label": "Shadow Reduction",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "id": "texture_quality",
+      "label": "Texture Quality",
+      "type": "enum",
+      "values": ["normal", "low", "minimum"],
+      "default": "normal"
+    },
+    {
+      "id": "grass_reduction",
+      "label": "Grass Reduction",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "id": "anti_aliasing",
+      "label": "Anti-Aliasing Control",
+      "type": "enum",
+      "values": ["auto", "off", "low"],
+      "default": "auto"
+    },
+    {
+      "id": "render_distance",
+      "label": "Render Distance",
+      "type": "integer",
+      "min": 1,
+      "max": 10,
+      "default": 10
+    },
+    {
+      "id": "effects_quality",
+      "label": "Effects Quality",
+      "type": "enum",
+      "values": ["normal", "low", "off"],
+      "default": "normal"
+    },
+    {
+      "id": "disable_billboard_guis",
+      "label": "Disable BillboardGuis",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "id": "disable_surface_guis",
+      "label": "Disable SurfaceGuis",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "id": "disable_accessories",
+      "label": "Disable Accessories",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "id": "simplify_lighting",
+      "label": "Simplify Lighting",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "id": "smooth_walls",
+      "label": "Smooth Walls",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "id": "smooth_floor",
+      "label": "Smooth Floor",
+      "type": "boolean",
+      "default": false
+    }
+  ]
+}
