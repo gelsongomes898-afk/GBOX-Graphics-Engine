@@ -60,6 +60,7 @@ class MainActivity : Activity() {
         }
 
         val scroll = ScrollView(this)
+
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -148,6 +149,7 @@ class MainActivity : Activity() {
                     status.setTextColor(purple)
                 }
             }
+
             content.addView(check)
         }
 
@@ -264,7 +266,18 @@ class MainActivity : Activity() {
 
         addInfo(
             content,
-            "FPS real do Roblox: não conectado"
+            "FPS REAL DO ROBLOX: AGUARDANDO CONEXÃO"
+        )
+
+        addInfo(
+            content,
+            "LEITURA DE FPS: INDISPONÍVEL"
+        )
+
+        addInfo(
+            content,
+            "O GBOX ainda não possui uma fonte de leitura " +
+            "do FPS real do Roblox."
         )
 
         addSection(content, "ROBLOX")
@@ -380,6 +393,7 @@ class MainActivity : Activity() {
             setTextColor(purple)
             setPadding(0, 24, 0, 12)
         }
+
         parent.addView(label)
     }
 
@@ -393,6 +407,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             setPadding(0, 10, 0, 12)
         }
+
         parent.addView(view)
         return view
     }
@@ -408,6 +423,7 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(65, 30, 100))
             setOnClickListener { action() }
         }
+
         parent.addView(button)
     }
 
@@ -443,6 +459,7 @@ class MainActivity : Activity() {
         if (::shizukuBridge.isInitialized) {
             shizukuBridge.close()
         }
+
         super.onDestroy()
     }
 }
