@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "ultra_low",
+  "name": "ULTRA LOW",
+  "experimental": false,
+  "settings": {
+    "gray_sky": true,
+    "fog_reduction": true,
+    "shadow_reduction": true,
+    "texture_quality": "minimum",
+    "grass_reduction": true,
+    "anti_aliasing": "off",
+    "render_distance": 4,
+    "effects_quality": "low",
+    "disable_billboard_guis": false,
+    "disable_surface_guis": false,
+    "disable_accessories": true,
+    "simplify_lighting": true,
+    "smooth_walls": true,
+    "smooth_floor": true
+  }
+}
