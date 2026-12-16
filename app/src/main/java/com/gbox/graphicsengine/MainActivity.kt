@@ -11,30 +11,26 @@ import android.widget.*
 class MainActivity : Activity() {
 
     private val purple = Color.rgb(174, 92, 255)
-    private val backgroundColor = Color.rgb(10, 10, 15)
-    private val options = linkedMapOf(
-        "Gray Sky" to false,
-        "Fog Reduction" to true,
-        "Shadow Reduction" to true,
-        "Low Texture Quality" to true,
-        "Grass Reduction" to true,
-        "Anti-Aliasing Control" to false,
-        "Low Render Distance" to true,
-        "Low Effects" to true
-    )
+    private val bg = Color.rgb(10, 10, 15)
+    private val prefs by lazy {
+        getSharedPreferences("gbox_settings", MODE_PRIVATE)
+    }
 
     private lateinit var status: TextView
+    private lateinit var massinhaStatus: TextView
+    private lateinit var monitorStatus: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildInterface()
+        updateMonitor()
     }
 
     private fun buildInterface() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 28, 24, 24)
-            setBackgroundColor(backgroundColor)
+            setBackgroundColor(bg)
         }
 
         val scroll = ScrollView(this)
@@ -45,82 +41,65 @@ class MainActivity : Activity() {
         val title = TextView(this).apply {
             text = "GBOX GRAPHICS ENGINE"
             textSize = 25f
-            setTextColor(purple)
             gravity = Gravity.CENTER
+            setTextColor(purple)
         }
         content.addView(title)
 
         val subtitle = TextView(this).apply {
-            text = "BETA 0.1 • GRAPHICS CONTROL"
+            text = "BETA 0.2 • STABILITY ENGINE"
             textSize = 12f
-            setTextColor(Color.LTGRAY)
             gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
             setPadding(0, 8, 0, 24)
         }
         content.addView(subtitle)
 
-        status = TextView(this).apply {
-            text = "ENGINE READY • CONFIGURAÇÕES LOCAIS"
-            textSize = 13f
-            setTextColor(Color.GREEN)
-            setPadding(0, 12, 0, 20)
-        }
+        status = makeText("GBOX ENGINE READY", 14f, Color.GREEN)
         content.addView(status)
 
-        addSection(content, "GRAPHICS PROFILES")
+        addSection(content, "GRAFICO MASSINHA")
 
-        listOf("LOW", "ULTRA LOW", "EXTREME").forEach { profile ->
-            val button = Button(this).apply {
-                text = profile
-                setTextColor(Color.WHITE)
-                setBackgroundColor(Color.rgb(65, 30, 100))
-                setOnClickListener {
-                    applyProfile(profile)
-                }
-            }
-            content.addView(button)
+        massinhaStatus = makeText(
+            "Nível salvo: ${prefs.getInt("massinha", 85)}%",
+            15f,
+            Color.WHITE
+        )
+        content.addView(massinhaStatus)
+
+        addButton(content, "MASSINHA 85%") {
+            saveMassinha(85)
         }
 
-        addSection(content, "INDIVIDUAL GRAPHICS OPTIONS")
-
-        options.forEach { (name, enabled) ->
-            val check = Switch(this).apply {
-                text = name
-                isChecked = enabled
-                textSize = 15f
-                setTextColor(Color.WHITE)
-                buttonTintList = android.content.res.ColorStateList.valueOf(purple)
-                setPadding(0, 10, 0, 10)
-
-                setOnCheckedChangeListener { _, checked ->
-                    options[name] = checked
-                    status.text = "$name: ${if (checked) "ON" else "OFF"}"
-                    status.setTextColor(purple)
-                }
-            }
-            content.addView(check)
+        addButton(content, "MASSINHA 100%") {
+            saveMassinha(100)
         }
 
-        addSection(content, "FPS MONITOR")
+        addSection(content, "MONITOR VIRTUAL")
 
-        val fps = TextView(this).apply {
-            text = "Physical display: ${getRefreshRate()} Hz\n" +
-                "Virtual target: 180 FPS\n" +
-                "FPS measurement: Not connected"
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            setPadding(0, 12, 0, 20)
-        }
-        content.addView(fps)
+        monitorStatus = makeText("Consultando tela...", 15f, Color.WHITE)
+        content.addView(monitorStatus)
 
-        val note = TextView(this).apply {
-            text = "Note: Graphics switches currently save " +
-                "local interface settings. They do not yet " +
-                "modify Roblox rendering or unlock FPS."
-            textSize = 12f
-            setTextColor(Color.LTGRAY)
-            setPadding(0, 12, 0, 20)
+        addButton(content, "ATUALIZAR MONITOR") {
+            updateMonitor()
         }
+
+        addSection(content, "ROBLOX")
+
+        addButton(content, "ABRIR ROBLOX") {
+            openRoblox()
+        }
+
+        val note = makeText(
+            "O Gráfico Massinha salva o nível escolhido. " +
+            "A aplicação direta de ajustes gráficos depende " +
+            "dos recursos permitidos pelo Roblox. " +
+            "O monitor informa as taxas reais suportadas " +
+            "pela tela; não cria Hz físicos adicionais.",
+            12f,
+            Color.LTGRAY
+        )
+        note.setPadding(0, 24, 0, 12)
         content.addView(note)
 
         scroll.addView(content)
@@ -128,34 +107,87 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
+    private fun saveMassinha(level: Int) {
+        prefs.edit().putInt("massinha", level).apply()
+
+        massinhaStatus.text = "Nível salvo: ${level}%"
+        status.text = "MASSINHA ${level}% SELECIONADA"
+        status.setTextColor(purple)
+    }
+
+    private fun updateMonitor() {
+        val display = windowManager.defaultDisplay
+        val current = display.refreshRate
+
+        val modes = display.supportedModes
+        val maximum = modes.maxByOrNull { it.refreshRate }
+
+        val maxHz = maximum?.refreshRate ?: current
+
+        val available = modes
+            .map { it.refreshRate.toInt() }
+            .distinct()
+            .sorted()
+            .joinToString(" / ")
+
+        monitorStatus.text =
+            "Taxa atual: ${current.toInt()} Hz\n" +
+            "Maior taxa suportada: ${maxHz.toInt()} Hz\n" +
+            "Modos disponíveis: $available Hz"
+
+        status.text = "MONITOR ATUALIZADO"
+        status.setTextColor(Color.GREEN)
+    }
+
+    private fun openRoblox() {
+        val intent = packageManager
+            .getLaunchIntentForPackage("com.roblox.client")
+
+        if (intent != null) {
+            startActivity(intent)
+            status.text = "ABRINDO ROBLOX"
+            status.setTextColor(purple)
+        } else {
+            status.text = "ROBLOX NÃO ENCONTRADO"
+            status.setTextColor(Color.RED)
+        }
+    }
+
     private fun addSection(parent: LinearLayout, name: String) {
         val label = TextView(this).apply {
             text = name
             textSize = 17f
             setTextColor(purple)
-            setPadding(0, 24, 0, 12)
+            setPadding(0, 25, 0, 12)
         }
         parent.addView(label)
     }
 
-    private fun applyProfile(profile: String) {
-        when (profile) {
-            "LOW" -> options.keys.forEach {
-                options[it] = false
-            }
-            "ULTRA LOW", "EXTREME" -> options.keys.forEach {
-                options[it] = true
-            }
+    private fun makeText(
+        value: String,
+        size: Float,
+        color: Int
+    ): TextView {
+        return TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            setPadding(0, 12, 0, 16)
         }
-        buildInterface()
-        status.text = "PROFILE $profile SELECTED"
     }
 
-    private fun getRefreshRate(): Int {
-        return if (android.os.Build.VERSION.SDK_INT >= 30) {
-            display?.refreshRate?.toInt() ?: 60
-        } else {
-            60
+    private fun addButton(
+        parent: LinearLayout,
+        name: String,
+        action: () -> Unit
+    ) {
+        val button = Button(this).apply {
+            text = name
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(65, 30, 100))
+            setOnClickListener { action() }
         }
+        parent.addView(button)
     }
 }
