@@ -3,45 +3,63 @@ package com.gbox.graphicsengine
 
 import android.app.Activity
 import android.os.Bundle
-import android.os.Build
 import android.graphics.Color
 import android.view.Gravity
 import android.widget.*
 import android.content.pm.PackageManager
-import android.os.Debug
+import android.os.Build
 
 class MainActivity : Activity() {
 
     private val purple = Color.rgb(174, 92, 255)
-    private val bg = Color.rgb(10, 10, 15)
+    private val backgroundColor = Color.rgb(10, 10, 15)
 
-    private val prefs by lazy {
-        getSharedPreferences("gbox_settings", MODE_PRIVATE)
-    }
+    private val options = linkedMapOf(
+        "Gray Sky" to false,
+        "Fog Reduction" to true,
+        "Shadow Reduction" to true,
+        "Low Texture Quality" to true,
+        "Grass Reduction" to true,
+        "Anti-Aliasing Control" to false,
+        "Low Render Distance" to true,
+        "Low Effects" to true,
+        "Disable BillboardGuis" to false,
+        "Disable SurfaceGuis" to false,
+        "Disable Accessories" to false,
+        "Simplify Lighting" to false,
+        "Smooth Walls" to false,
+        "Smooth Floor" to false
+    )
 
     private lateinit var status: TextView
-    private lateinit var massinhaStatus: TextView
-    private lateinit var monitorStatus: TextView
-    private lateinit var linuxStatus: TextView
+    private lateinit var shizukuStatus: TextView
     private lateinit var fpsStatus: TextView
+    private lateinit var resolutionStatus: TextView
+    private lateinit var shizukuBridge: ShizukuBridge
+
+    private var selectedFps = 60
+    private var selectedResolution = "Original"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        shizukuBridge = ShizukuBridge { message ->
+            runOnUiThread {
+                shizukuStatus.text = message
+            }
+        }
+
         buildInterface()
-        updateMonitor()
-        updateLinux()
-        updateMemory()
     }
 
     private fun buildInterface() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 28, 24, 24)
-            setBackgroundColor(bg)
+            setBackgroundColor(backgroundColor)
         }
 
         val scroll = ScrollView(this)
-
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -49,318 +67,270 @@ class MainActivity : Activity() {
         val title = TextView(this).apply {
             text = "GBOX GRAPHICS ENGINE"
             textSize = 25f
-            gravity = Gravity.CENTER
             setTextColor(purple)
+            gravity = Gravity.CENTER
         }
         content.addView(title)
 
-        val subtitle = makeText(
-            "BETA 0.5 • LINUX DESKTOP ENGINE",
-            12f,
-            Color.LTGRAY
-        )
-        subtitle.gravity = Gravity.CENTER
+        val subtitle = TextView(this).apply {
+            text = "BETA 0.2 • SHIZUKU BRIDGE"
+            textSize = 12f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER
+            setPadding(0, 8, 0, 24)
+        }
         content.addView(subtitle)
 
-        status = makeText(
-            "GBOX ENGINE READY",
-            14f,
-            Color.GREEN
-        )
+        status = TextView(this).apply {
+            text = "ENGINE READY"
+            textSize = 13f
+            setTextColor(Color.GREEN)
+            setPadding(0, 12, 0, 20)
+        }
         content.addView(status)
 
-        // GRAPHICS
+        addSection(content, "SHIZUKU BRIDGE")
 
-        addSection(content, "GRAFICO MASSINHA")
+        shizukuStatus = addInfo(content, shizukuBridge.getStatus())
 
-        massinhaStatus = makeText(
-            "Modo: ${getMassinhaName()}",
-            15f,
-            Color.WHITE
+        addButton(content, "AUTORIZAR SHIZUKU") {
+            shizukuBridge.requestAccess()
+        }
+
+        addButton(content, "VERIFICAR CONEXÃO") {
+            shizukuStatus.text = shizukuBridge.getStatus()
+        }
+
+        addSection(content, "LINUX ENVIRONMENT")
+
+        addInfo(
+            content,
+            "Sistema hospedeiro: Android ${Build.VERSION.RELEASE}"
         )
-        content.addView(massinhaStatus)
 
-        addButton(content, "MASSINHA LEVE") {
-            saveMassinha(1)
-        }
-
-        addButton(content, "MASSINHA MÉDIO") {
-            saveMassinha(2)
-        }
-
-        addButton(content, "MASSINHA EXTREMO") {
-            saveMassinha(3)
-        }
-
-        // MONITOR
-
-        addSection(content, "MONITOR VIRTUAL")
-
-        monitorStatus = makeText(
-            "Consultando tela...",
-            15f,
-            Color.WHITE
+        addInfo(
+            content,
+            "Arquitetura: ${Build.SUPPORTED_ABIS.joinToString()}"
         )
-        content.addView(monitorStatus)
 
-        addButton(content, "ATUALIZAR MONITOR") {
-            updateMonitor()
-        }
-
-        // MEMORY
-
-        addSection(content, "DESEMPENHO")
-
-        fpsStatus = makeText(
-            "Consultando memória...",
-            14f,
-            Color.WHITE
+        addInfo(
+            content,
+            "Linux Desktop: ambiente ainda não instalado"
         )
-        content.addView(fpsStatus)
 
-        addButton(content, "ATUALIZAR MEMÓRIA") {
-            updateMemory()
+        addSection(content, "GRAPHICS PROFILES")
+
+        listOf("LOW", "ULTRA LOW", "EXTREME").forEach { profile ->
+            addButton(content, profile) {
+                applyProfile(profile)
+            }
         }
 
-        // LINUX
+        addSection(content, "INDIVIDUAL GRAPHICS OPTIONS")
 
-        addSection(content, "LINUX DESKTOP ENGINE")
+        options.forEach { (name, enabled) ->
+            val check = Switch(this).apply {
+                text = name
+                isChecked = enabled
+                textSize = 15f
+                setTextColor(Color.WHITE)
+                buttonTintList =
+                    android.content.res.ColorStateList.valueOf(purple)
+                setPadding(0, 10, 0, 10)
 
-        linuxStatus = makeText(
-            "Consultando ambiente...",
-            13f,
-            Color.WHITE
+                setOnCheckedChangeListener { _, checked ->
+                    options[name] = checked
+                    status.text =
+                        "$name: ${if (checked) "SELECTED" else "DISABLED"}"
+                    status.setTextColor(purple)
+                }
+            }
+            content.addView(check)
+        }
+
+        addInfo(
+            content,
+            "As opções gráficas são controles da interface. " +
+            "Elas ainda não alteram os objetos internos do Roblox."
         )
-        content.addView(linuxStatus)
 
-        addButton(content, "INICIALIZAR LINUX") {
-            initializeLinux()
+        addSection(content, "FPS OPTIONS")
+
+        fpsStatus = addInfo(
+            content,
+            "Alvo selecionado: $selectedFps FPS"
+        )
+
+        val fpsValues = listOf(
+            60, 90, 120, 144, 165, 180, 200, 240
+        )
+
+        fpsValues.chunked(4).forEach { group ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+
+            group.forEach { fps ->
+                val button = Button(this).apply {
+                    text = "$fps FPS"
+                    setTextColor(Color.WHITE)
+                    setBackgroundColor(Color.rgb(65, 30, 100))
+                    setOnClickListener {
+                        selectedFps = fps
+                        fpsStatus.text =
+                            "Alvo selecionado: $selectedFps FPS"
+                        status.text =
+                            "Alvo selecionado. FPS real não confirmado."
+                    }
+                }
+
+                row.addView(
+                    button,
+                    LinearLayout.LayoutParams(
+                        0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        1f
+                    )
+                )
+            }
+
+            content.addView(row)
         }
 
-        addButton(content, "ATUALIZAR LINUX") {
-            updateLinux()
+        addInfo(
+            content,
+            "Selecionar um alvo não desbloqueia FPS no Roblox. " +
+            "O limite real depende do jogo, do Android e da tela."
+        )
+
+        addSection(content, "RENDER RESOLUTION")
+
+        resolutionStatus = addInfo(
+            content,
+            "Alvo selecionado: $selectedResolution"
+        )
+
+        listOf("540 x 360", "720 x 480", "Original").forEach { value ->
+            addButton(content, value) {
+                selectedResolution = value
+                resolutionStatus.text =
+                    "Alvo selecionado: $selectedResolution"
+                status.text =
+                    "Resolução escolhida. Roblox ainda não alterado."
+            }
         }
 
-        // ROBLOX
+        addInfo(
+            content,
+            "A resolução física do celular não será modificada. " +
+            "O Roblox Android não oferece controle universal " +
+            "de resolução interna por este aplicativo."
+        )
+
+        addSection(content, "FPS MONITOR")
+
+        addInfo(
+            content,
+            "Taxa física da tela: ${getRefreshRate()} Hz"
+        )
+
+        addInfo(
+            content,
+            "FPS real do Roblox: não conectado"
+        )
 
         addSection(content, "ROBLOX")
 
-        addButton(content, "VERIFICAR ROBLOX") {
-            checkRoblox()
-        }
-
         addButton(content, "ABRIR ROBLOX") {
-            openRoblox()
+            val intent = packageManager
+                .getLaunchIntentForPackage("com.roblox.client")
+
+            if (intent != null) {
+                startActivity(intent)
+            } else {
+                status.text = "ROBLOX NÃO ENCONTRADO"
+            }
         }
 
-        val note = makeText(
-            "O GBOX identifica o kernel Linux do Android " +
-            "e prepara a estrutura para um ambiente Linux. " +
-            "A instalação de uma distribuição Linux ainda " +
-            "é uma etapa separada. Os modos Massinha salvam " +
-            "preferências, mas ainda não modificam diretamente " +
-            "os gráficos internos do Roblox. A taxa da tela " +
-            "não representa o FPS do jogo.",
-            12f,
-            Color.LTGRAY
+        addInfo(
+            content,
+            "GBOX não transforma o cliente Android em cliente PC/Linux."
         )
-
-        note.setPadding(0, 24, 0, 12)
-        content.addView(note)
 
         scroll.addView(content)
         root.addView(scroll)
         setContentView(root)
     }
 
-    // MASSINHA
-
-    private fun saveMassinha(level: Int) {
-        prefs.edit()
-            .putInt("massinha", level)
-            .apply()
-
-        massinhaStatus.text =
-            "Modo: ${getMassinhaName()}"
-
-        status.text =
-            "MODO ${getMassinhaName()} SALVO"
-
-        status.setTextColor(purple)
-    }
-
-    private fun getMassinhaName(): String {
-        return when (prefs.getInt("massinha", 1)) {
-            1 -> "LEVE"
-            2 -> "MÉDIO"
-            3 -> "EXTREMO"
-            else -> "LEVE"
-        }
-    }
-
-    // MONITOR
-
-    private fun updateMonitor() {
-        val display = windowManager.defaultDisplay
-        val current = display.refreshRate
-
-        val modes = display.supportedModes
-
-        val maximum = modes.maxByOrNull {
-            it.refreshRate
-        }
-
-        val maxHz = maximum?.refreshRate ?: current
-
-        val available = modes
-            .map { it.refreshRate.toInt() }
-            .distinct()
-            .sorted()
-            .joinToString(" / ")
-
-        monitorStatus.text =
-            "Taxa atual: ${current.toInt()} Hz\n" +
-            "Maior taxa suportada: ${maxHz.toInt()} Hz\n" +
-            "Modos disponíveis: $available Hz"
-
-        status.text = "MONITOR ATUALIZADO"
-        status.setTextColor(Color.GREEN)
-    }
-
-    // LINUX
-
-    private fun updateLinux() {
-        val result = LinuxDesktopEngine.inspect(this)
-
-        linuxStatus.text = """
-            SISTEMA: Android sobre Linux
-            Arquitetura: ${result.architecture}
-            Android: ${result.androidVersion}
-            Kernel: ${result.kernel}
-            RootFS: ${if (result.rootfsAvailable) "ENCONTRADO" else "NÃO INSTALADO"}
-            Desktop: ${if (result.desktopAvailable) "ENCONTRADO" else "NÃO INSTALADO"}
-            Estado: ${result.environment}
-        """.trimIndent()
-
-        status.text = "LINUX INSPECIONADO"
-        status.setTextColor(Color.GREEN)
-    }
-
-    private fun initializeLinux() {
-        val success = LinuxDesktopEngine.initialize(this)
-
-        if (success) {
-            status.text = "ESTRUTURA LINUX PREPARADA"
-            status.setTextColor(Color.GREEN)
-        } else {
-            status.text = "ERRO AO PREPARAR LINUX"
-            status.setTextColor(Color.RED)
-        }
-
-        updateLinux()
-    }
-
-    // MEMORY
-
-    private fun updateMemory() {
-        val memoryInfo = Debug.MemoryInfo()
-
-        Debug.getMemoryInfo(memoryInfo)
-
-        val totalPss = memoryInfo.getTotalPss()
-        val privateDirty = memoryInfo.getTotalPrivateDirty()
-
-        fpsStatus.text =
-            "Memória PSS do GBOX: ${totalPss / 1024} MB\n" +
-            "Memória privada: ${privateDirty / 1024} MB\n" +
-            "FPS: não medido nesta versão"
-
-        status.text = "MEMÓRIA ATUALIZADA"
-        status.setTextColor(Color.GREEN)
-    }
-
-    // ROBLOX
-
-    private fun checkRoblox() {
-        val installed = try {
-            packageManager.getPackageInfo(
-                "com.roblox.client",
-                0
-            )
-            true
-        } catch (e: PackageManager.NameNotFoundException) {
-            false
-        }
-
-        if (installed) {
-            status.text = "ROBLOX ENCONTRADO"
-            status.setTextColor(Color.GREEN)
-        } else {
-            status.text = "ROBLOX NÃO ENCONTRADO"
-            status.setTextColor(Color.RED)
-        }
-    }
-
-    private fun openRoblox() {
-        val intent = packageManager
-            .getLaunchIntentForPackage("com.roblox.client")
-
-        if (intent != null) {
-            startActivity(intent)
-            status.text = "ABRINDO ROBLOX"
-            status.setTextColor(purple)
-        } else {
-            status.text = "ROBLOX INDISPONÍVEL"
-            status.setTextColor(Color.RED)
-        }
-    }
-
-    // INTERFACE
-
-    private fun addSection(
-        parent: LinearLayout,
-        name: String
-    ) {
+    private fun addSection(parent: LinearLayout, name: String) {
         val label = TextView(this).apply {
             text = name
             textSize = 17f
             setTextColor(purple)
-            setPadding(0, 25, 0, 12)
+            setPadding(0, 24, 0, 12)
         }
-
         parent.addView(label)
     }
 
-    private fun makeText(
-        value: String,
-        size: Float,
-        color: Int
+    private fun addInfo(
+        parent: LinearLayout,
+        message: String
     ): TextView {
-        return TextView(this).apply {
-            text = value
-            textSize = size
-            setTextColor(color)
-            setPadding(0, 12, 0, 16)
+        val view = TextView(this).apply {
+            text = message
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setPadding(0, 10, 0, 12)
         }
+        parent.addView(view)
+        return view
     }
 
     private fun addButton(
         parent: LinearLayout,
-        name: String,
+        label: String,
         action: () -> Unit
     ) {
         val button = Button(this).apply {
-            text = name
-            textSize = 14f
+            text = label
             setTextColor(Color.WHITE)
-            setBackgroundColor(
-                Color.rgb(65, 30, 100)
-            )
-            setOnClickListener {
-                action()
+            setBackgroundColor(Color.rgb(65, 30, 100))
+            setOnClickListener { action() }
+        }
+        parent.addView(button)
+    }
+
+    private fun applyProfile(profile: String) {
+        when (profile) {
+            "LOW" -> options.keys.forEach {
+                options[it] = false
+            }
+
+            "ULTRA LOW", "EXTREME" -> options.keys.forEach {
+                options[it] = true
             }
         }
 
-        parent.addView(button)
+        buildInterface()
+        status.text = "PROFILE $profile SELECTED"
+    }
+
+    private fun getRefreshRate(): Int {
+        return try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                display?.refreshRate?.toInt() ?: 60
+            } else {
+                windowManager.defaultDisplay.refreshRate.toInt()
+            }
+        } catch (_: Exception) {
+            60
+        }
+    }
+
+    override fun onDestroy() {
+        if (::shizukuBridge.isInitialized) {
+            shizukuBridge.close()
+        }
+        super.onDestroy()
     }
 }
