@@ -6,8 +6,8 @@ import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
 import android.widget.*
-import android.content.pm.PackageManager
 import android.os.Build
+import org.json.JSONObject
 
 class MainActivity : Activity() {
 
@@ -73,7 +73,7 @@ class MainActivity : Activity() {
         content.addView(title)
 
         val subtitle = TextView(this).apply {
-            text = "BETA 0.2 • SHIZUKU BRIDGE"
+            text = "BETA 0.3 • ROBLOX FLAGS ENGINE"
             textSize = 12f
             setTextColor(Color.LTGRAY)
             gravity = Gravity.CENTER
@@ -91,7 +91,10 @@ class MainActivity : Activity() {
 
         addSection(content, "SHIZUKU BRIDGE")
 
-        shizukuStatus = addInfo(content, shizukuBridge.getStatus())
+        shizukuStatus = addInfo(
+            content,
+            shizukuBridge.getStatus()
+        )
 
         addButton(content, "AUTORIZAR SHIZUKU") {
             shizukuBridge.requestAccess()
@@ -150,8 +153,32 @@ class MainActivity : Activity() {
 
         addInfo(
             content,
-            "As opções gráficas são controles da interface. " +
-            "Elas ainda não alteram os objetos internos do Roblox."
+            "As opções gráficas são experimentais. " +
+            "Nem todas possuem uma flag pública correspondente."
+        )
+
+        addSection(content, "ROBLOX FLAGS")
+
+        addButton(content, "APLICAR CONFIGURAÇÕES") {
+            applyCurrentFlags()
+        }
+
+        addButton(content, "VER ARQUIVO GRAVADO") {
+            runFlagsAction("Lendo arquivo...") {
+                RobloxFlagsManager.readFlags()
+            }
+        }
+
+        addButton(content, "RESTAURAR BACKUP / REMOVER") {
+            runFlagsAction("Restaurando configurações...") {
+                RobloxFlagsManager.restoreFlags()
+            }
+        }
+
+        addInfo(
+            content,
+            "A verificação confirma a gravação do arquivo. " +
+            "Não confirma que o Roblox carregou as flags."
         )
 
         addSection(content, "FPS OPTIONS")
@@ -175,6 +202,7 @@ class MainActivity : Activity() {
                     text = "$fps FPS"
                     setTextColor(Color.WHITE)
                     setBackgroundColor(Color.rgb(65, 30, 100))
+
                     setOnClickListener {
                         selectedFps = fps
                         fpsStatus.text =
@@ -262,7 +290,90 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    private fun addSection(parent: LinearLayout, name: String) {
+    private fun applyCurrentFlags() {
+        if (!shizukuBridge.isRunning()) {
+            status.text = "INICIE O SHIZUKU PRIMEIRO"
+            return
+        }
+
+        if (!shizukuBridge.hasPermission()) {
+            shizukuBridge.requestAccess()
+            status.text = "AUTORIZE O GBOX NO SHIZUKU"
+            return
+        }
+
+        val flags = JSONObject()
+
+        flags.put("DFIntTaskSchedulerTargetFps", selectedFps)
+        flags.put("FFlagDebugDisplayFPS", true)
+
+        if (options["Gray Sky"] == true) {
+            flags.put("FFlagDebugSkyGray", true)
+        }
+
+        if (options["Grass Reduction"] == true) {
+            flags.put("FIntFRMMinGrassDistance", 0)
+            flags.put("FIntFRMMaxGrassDistance", 0)
+        }
+
+        if (options["Shadow Reduction"] == true) {
+            flags.put("FIntRenderShadowIntensity", 0)
+        }
+
+        if (options["Low Texture Quality"] == true) {
+            flags.put("DFFlagTextureQualityOverrideEnabled", true)
+            flags.put("DFIntTextureQualityOverride", 0)
+        }
+
+        runFlagsAction("Gravando configurações...") {
+            RobloxFlagsManager.applyFlags(flags)
+        }
+    }
+
+    private fun runFlagsAction(
+        loadingMessage: String,
+        action: () -> RobloxFlagsManager.Result
+    ) {
+        status.text = loadingMessage
+        status.setTextColor(purple)
+
+        Thread {
+            val result = try {
+                action()
+            } catch (e: Exception) {
+                RobloxFlagsManager.Result(
+                    false,
+                    "Erro: ${e.message}"
+                )
+            }
+
+            runOnUiThread {
+                status.text = result.message
+                status.setTextColor(
+                    if (result.success) Color.GREEN else Color.RED
+                )
+
+                val message = if (result.output.isNotBlank()) {
+                    result.output.take(1000)
+                } else {
+                    result.message
+                }
+
+                Toast.makeText(
+                    this,
+                    message,
+                    Toast.LENGTH_LONG
+                ).show()
+
+                shizukuStatus.text = shizukuBridge.getStatus()
+            }
+        }.start()
+    }
+
+    private fun addSection(
+        parent: LinearLayout,
+        name: String
+    ) {
         val label = TextView(this).apply {
             text = name
             textSize = 17f
@@ -320,6 +431,7 @@ class MainActivity : Activity() {
             if (Build.VERSION.SDK_INT >= 30) {
                 display?.refreshRate?.toInt() ?: 60
             } else {
+                @Suppress("DEPRECATION")
                 windowManager.defaultDisplay.refreshRate.toInt()
             }
         } catch (_: Exception) {
