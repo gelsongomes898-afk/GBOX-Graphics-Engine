@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "default": {
+      "gray_sky": {
+        "status": "unknown"
+      },
+      "fog_reduction": {
+        "status": "unknown"
+      },
+      "shadow_reduction": {
+        "status": "unknown"
+      },
+      "texture_quality": {
+        "status": "unknown"
+      },
+      "grass_reduction": {
+        "status": "unknown"
+      },
+      "anti_aliasing": {
+        "status": "unknown"
+      },
+      "render_distance": {
+        "status": "unknown"
+      },
+      "effects_quality": {
+        "status": "unknown"
+      },
+      "disable_billboard_guis": {
+        "status": "unknown"
+      },
+      "disable_surface_guis": {
+        "status": "unknown"
+      },
+      "disable_accessories": {
+        "status": "unknown"
+      },
+      "simplify_lighting": {
+        "status": "unknown"
+      },
+      "smooth_walls": {
+        "status": "unknown"
+      },
+      "smooth_floor": {
+        "status": "unknown"
+      }
+    }
+  }
+}
