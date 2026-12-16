@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import android.util.Base64
 import org.json.JSONObject
 import rikka.shizuku.Shizuku
+import rikka.shizuku.ShizukuRemoteProcess
+import java.lang.reflect.InvocationTargetException
 
 object RobloxFlagsManager {
 
@@ -33,6 +35,7 @@ object RobloxFlagsManager {
     fun hasPermission(): Boolean {
         return try {
             isShizukuConnected() &&
+                !Shizuku.isPreV11() &&
                 Shizuku.checkSelfPermission() ==
                 PackageManager.PERMISSION_GRANTED
         } catch (e: Exception) {
@@ -42,20 +45,22 @@ object RobloxFlagsManager {
 
     fun requestPermission() {
         if (isShizukuConnected() && !hasPermission()) {
-            Shizuku.requestPermission(REQUEST_CODE)
+            try {
+                Shizuku.requestPermission(REQUEST_CODE)
+            } catch (_: Exception) {
+                // A tela principal informa o estado da autorização.
+            }
         }
     }
 
     fun applyFlags(flags: JSONObject): Result {
         if (!hasPermission()) {
-            return Result(
-                false,
-                "Shizuku sem autorização."
-            )
+            return Result(false, "Shizuku sem autorização.")
         }
 
         return try {
             val json = flags.toString(2)
+
             val encoded = Base64.encodeToString(
                 json.toByteArray(Charsets.UTF_8),
                 Base64.NO_WRAP
@@ -71,15 +76,16 @@ object RobloxFlagsManager {
                 fi
 
                 printf '%s' '$encoded' | base64 -d > "${'$'}TEMP" || exit 11
-                chmod 0644 "${'$'}TEMP"
-                mv "${'$'}TEMP" "${'$'}TARGET" || exit 12
+
+                chmod 0644 "${'$'}TEMP" || exit 12
+                mv "${'$'}TEMP" "${'$'}TARGET" || exit 13
 
                 if [ -f "${'$'}TARGET" ]; then
                     echo "GBOX_FILE_OK"
                     cat "${'$'}TARGET"
                 else
                     echo "GBOX_FILE_ERROR"
-                    exit 13
+                    exit 14
                 fi
             """.trimIndent()
 
@@ -90,7 +96,7 @@ object RobloxFlagsManager {
             ) {
                 Result(
                     true,
-                    "Arquivo gravado e verificado. O Roblox ainda precisa reconhecer as configurações.",
+                    "Arquivo gravado e verificado. Isso não confirma que o Roblox carregou as configurações.",
                     result.output
                 )
             } else {
@@ -102,7 +108,10 @@ object RobloxFlagsManager {
             }
 
         } catch (e: Exception) {
-            Result(false, "Erro ao aplicar: ${e.message}")
+            Result(
+                false,
+                "Erro ao aplicar: ${e.javaClass.simpleName}: ${e.message}"
+            )
         }
     }
 
@@ -143,24 +152,32 @@ object RobloxFlagsManager {
     }
 
     private fun runShell(command: String): Result {
-        return try {
-            if (!isShizukuConnected() || !hasPermission()) {
-                return Result(false, "Shizuku indisponível ou sem permissão.")
-            }
+        if (!isShizukuConnected() || !hasPermission()) {
+            return Result(
+                false,
+                "Shizuku indisponível ou sem permissão."
+            )
+        }
 
-            val method = Shizuku::class.java.getMethod(
+        var process: ShizukuRemoteProcess? = null
+
+        return try {
+            val method = Shizuku::class.java.getDeclaredMethod(
                 "newProcess",
                 Array<String>::class.java,
                 Array<String>::class.java,
                 String::class.java
             )
 
-            val process = method.invoke(
+            // newProcess é privado na API atual.
+            method.isAccessible = true
+
+            process = method.invoke(
                 null,
                 arrayOf("sh", "-c", command),
                 null,
                 null
-            ) as Process
+            ) as ShizukuRemoteProcess
 
             val output = process.inputStream
                 .bufferedReader()
@@ -174,6 +191,7 @@ object RobloxFlagsManager {
 
             val combined = buildString {
                 append(output)
+
                 if (error.isNotBlank()) {
                     append("\n")
                     append(error)
@@ -182,15 +200,34 @@ object RobloxFlagsManager {
 
             Result(
                 exitCode == 0,
-                if (exitCode == 0) "Comando executado." else "Falha no comando.",
+                if (exitCode == 0) {
+                    "Comando executado."
+                } else {
+                    "Falha no comando. Código: $exitCode"
+                },
                 combined
+            )
+
+        } catch (e: InvocationTargetException) {
+            val cause = e.targetException ?: e
+
+            Result(
+                false,
+                "Erro interno do Shizuku: ${cause.javaClass.simpleName}: ${cause.message}"
             )
 
         } catch (e: Exception) {
             Result(
                 false,
-                "Falha na comunicação com Shizuku: ${e.message}"
+                "Falha na comunicação com Shizuku: ${e.javaClass.simpleName}: ${e.message}"
             )
+
+        } finally {
+            try {
+                process?.destroy()
+            } catch (_: Exception) {
+                // O processo pode já ter terminado.
+            }
         }
     }
 }
