@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "low",
+  "name": "LOW",
+  "experimental": false,
+  "settings": {
+    "gray_sky": false,
+    "fog_reduction": true,
+    "shadow_reduction": true,
+    "texture_quality": "low",
+    "grass_reduction": true,
+    "anti_aliasing": "low",
+    "render_distance": 7,
+    "effects_quality": "low",
+    "disable_billboard_guis": false,
+    "disable_surface_guis": false,
+    "disable_accessories": false,
+    "simplify_lighting": true,
+    "smooth_walls": false,
+    "smooth_floor": false
+  }
+}
