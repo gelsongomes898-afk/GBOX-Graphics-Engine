@@ -6,7 +6,13 @@ import android.os.Bundle
 import android.os.Build
 import android.graphics.Color
 import android.view.Gravity
+import android.view.WindowManager
 import android.widget.*
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Debug
+import java.io.BufferedReader
+import java.io.FileReader
 
 class MainActivity : Activity() {
 
@@ -21,11 +27,14 @@ class MainActivity : Activity() {
     private lateinit var massinhaStatus: TextView
     private lateinit var monitorStatus: TextView
     private lateinit var linuxStatus: TextView
+    private lateinit var fpsStatus: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildInterface()
         updateMonitor()
+        updateLinux()
+        updateMemory()
     }
 
     private fun buildInterface() {
@@ -49,13 +58,12 @@ class MainActivity : Activity() {
         }
         content.addView(title)
 
-        val subtitle = TextView(this).apply {
-            text = "BETA 0.3 • LINUX ENVIRONMENT"
-            textSize = 12f
-            gravity = Gravity.CENTER
-            setTextColor(Color.LTGRAY)
-            setPadding(0, 8, 0, 24)
-        }
+        val subtitle = makeText(
+            "BETA 0.4 • GRAPHICS & LINUX ENGINE",
+            12f,
+            Color.LTGRAY
+        )
+        subtitle.gravity = Gravity.CENTER
         content.addView(subtitle)
 
         status = makeText(
@@ -65,28 +73,32 @@ class MainActivity : Activity() {
         )
         content.addView(status)
 
-        // GRAFICO MASSINHA
+        // GRAPHICS ENGINE
 
         addSection(content, "GRAFICO MASSINHA")
 
         massinhaStatus = makeText(
-            "Nível salvo: ${prefs.getInt("massinha", 85)}%",
+            "Modo: ${getMassinhaName()}",
             15f,
             Color.WHITE
         )
         content.addView(massinhaStatus)
 
-        addButton(content, "MASSINHA 85%") {
-            saveMassinha(85)
+        addButton(content, "MASSINHA LEVE") {
+            saveMassinha(1)
         }
 
-        addButton(content, "MASSINHA 100%") {
-            saveMassinha(100)
+        addButton(content, "MASSINHA MÉDIO") {
+            saveMassinha(2)
         }
 
-        // MONITOR VIRTUAL
+        addButton(content, "MASSINHA EXTREMO") {
+            saveMassinha(3)
+        }
 
-        addSection(content, "MONITOR VIRTUAL")
+        // MONITOR
+
+        addSection(content, "MONITOR")
 
         monitorStatus = makeText(
             "Consultando tela...",
@@ -99,6 +111,36 @@ class MainActivity : Activity() {
             updateMonitor()
         }
 
+        // FPS / MEMORY
+
+        addSection(content, "DESEMPENHO")
+
+        fpsStatus = makeText(
+            "Memória em uso: consultando...",
+            14f,
+            Color.WHITE
+        )
+        content.addView(fpsStatus)
+
+        addButton(content, "ATUALIZAR MEMÓRIA") {
+            updateMemory()
+        }
+
+        // LINUX
+
+        addSection(content, "LINUX ENVIRONMENT")
+
+        linuxStatus = makeText(
+            "Identificando kernel Linux...",
+            13f,
+            Color.WHITE
+        )
+        content.addView(linuxStatus)
+
+        addButton(content, "ATUALIZAR LINUX") {
+            updateLinux()
+        }
+
         // ROBLOX
 
         addSection(content, "ROBLOX")
@@ -107,33 +149,16 @@ class MainActivity : Activity() {
             openRoblox()
         }
 
-        // LINUX ENVIRONMENT
-
-        addSection(content, "LINUX ENVIRONMENT")
-
-        linuxStatus = makeText(
-            LinuxEnvironment.getSystemInfo(),
-            13f,
-            Color.WHITE
-        )
-        content.addView(linuxStatus)
-
-        addButton(content, "ATUALIZAR LINUX") {
-            linuxStatus.text =
-                LinuxEnvironment.getSystemInfo()
-
-            status.text = "AMBIENTE LINUX VERIFICADO"
-            status.setTextColor(Color.GREEN)
+        addButton(content, "VERIFICAR ROBLOX") {
+            checkRoblox()
         }
 
-        // INFORMATION
-
         val note = makeText(
-            "O Gráfico Massinha salva o nível escolhido. " +
-            "O monitor informa as taxas reais suportadas " +
-            "pela tela. O ambiente Linux identifica o kernel " +
-            "utilizado pelo Android. Essas informações não " +
-            "transformam o Android em uma distribuição Linux.",
+            "O GBOX identifica o kernel Linux utilizado pelo Android, " +
+            "salva os modos gráficos e consulta informações reais " +
+            "do dispositivo. Os modos Massinha ainda não modificam " +
+            "diretamente os gráficos internos do Roblox. " +
+            "A taxa da tela não representa o FPS do jogo.",
             12f,
             Color.LTGRAY
         )
@@ -146,19 +171,32 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
+    // MASSINHA
+
     private fun saveMassinha(level: Int) {
         prefs.edit()
             .putInt("massinha", level)
             .apply()
 
         massinhaStatus.text =
-            "Nível salvo: ${level}%"
+            "Modo: ${getMassinhaName()}"
 
         status.text =
-            "MASSINHA ${level}% SELECIONADA"
+            "MODO ${getMassinhaName()} SALVO"
 
         status.setTextColor(purple)
     }
+
+    private fun getMassinhaName(): String {
+        return when (prefs.getInt("massinha", 1)) {
+            1 -> "LEVE"
+            2 -> "MÉDIO"
+            3 -> "EXTREMO"
+            else -> "LEVE"
+        }
+    }
+
+    // MONITOR
 
     private fun updateMonitor() {
         val display = windowManager.defaultDisplay
@@ -187,21 +225,84 @@ class MainActivity : Activity() {
         status.setTextColor(Color.GREEN)
     }
 
+    // LINUX ENVIRONMENT
+
+    private fun updateLinux() {
+        val kernel = System.getProperty("os.version")
+            ?: "Desconhecido"
+
+        val architecture = System.getProperty("os.arch")
+            ?: "Desconhecida"
+
+        val linux = kernel != "Desconhecido"
+
+        linuxStatus.text = """
+            Sistema: Android sobre Linux
+            Kernel: $kernel
+            Arquitetura: $architecture
+            Fabricante: ${Build.MANUFACTURER}
+            Modelo: ${Build.MODEL}
+            Android: ${Build.VERSION.RELEASE}
+            Kernel Linux: ${if (linux) "IDENTIFICADO" else "NÃO CONFIRMADO"}
+        """.trimIndent()
+
+        status.text = "LINUX VERIFICADO"
+        status.setTextColor(Color.GREEN)
+    }
+
+    // MEMORY
+
+    private fun updateMemory() {
+        val memory = Debug.getMemoryInfo(
+            Debug.MemoryInfo()
+        )
+
+        fpsStatus.text =
+            "Memória PSS do GBOX: ${memory.totalPss / 1024} MB\n" +
+            "Memória privada: ${memory.totalPrivateDirty / 1024} MB\n" +
+            "FPS: não medido nesta versão"
+
+        status.text = "MEMÓRIA ATUALIZADA"
+        status.setTextColor(Color.GREEN)
+    }
+
+    // ROBLOX
+
+    private fun checkRoblox() {
+        val installed = try {
+            packageManager.getPackageInfo(
+                "com.roblox.client",
+                0
+            )
+            true
+        } catch (e: PackageManager.NameNotFoundException) {
+            false
+        }
+
+        if (installed) {
+            status.text = "ROBLOX ENCONTRADO"
+            status.setTextColor(Color.GREEN)
+        } else {
+            status.text = "ROBLOX NÃO ENCONTRADO"
+            status.setTextColor(Color.RED)
+        }
+    }
+
     private fun openRoblox() {
         val intent = packageManager
             .getLaunchIntentForPackage("com.roblox.client")
 
         if (intent != null) {
             startActivity(intent)
-
             status.text = "ABRINDO ROBLOX"
             status.setTextColor(purple)
-
         } else {
-            status.text = "ROBLOX NÃO ENCONTRADO"
+            status.text = "ROBLOX INDISPONÍVEL"
             status.setTextColor(Color.RED)
         }
     }
+
+    // UI
 
     private fun addSection(
         parent: LinearLayout,
@@ -248,27 +349,5 @@ class MainActivity : Activity() {
         }
 
         parent.addView(button)
-    }
-}
-
-// LINUX ENVIRONMENT
-
-object LinuxEnvironment {
-
-    fun getSystemInfo(): String {
-        return """
-            Sistema: Android sobre Linux
-            Kernel: ${System.getProperty("os.version") ?: "Desconhecido"}
-            Arquitetura: ${System.getProperty("os.arch") ?: "Desconhecida"}
-            Fabricante: ${Build.MANUFACTURER}
-            Dispositivo: ${Build.MODEL}
-            Android: ${Build.VERSION.RELEASE}
-            Kernel Linux: ${isLinuxKernel()}
-        """.trimIndent()
-    }
-
-    fun isLinuxKernel(): Boolean {
-        return System.getProperty("os.name")
-            ?.contains("Linux", ignoreCase = true) == true
     }
 }
